@@ -58,13 +58,18 @@ class SlowBackend:
         self.finished: list[str] = []
         self.fail = False
 
+    async def sign_in(self, caller: Caller) -> "SlowBackend":
+        if self.fail:
+            raise RuntimeError("backend is down")
+        return self
+
     async def adventures(self) -> list[AdventureInfo]:
         return [self.info]
 
-    async def saved_game(self, caller: Caller) -> Game | None:
+    async def saved_game(self) -> Game | None:
         return None
 
-    async def new_game(self, caller: Caller, adventure_id: str) -> Game:
+    async def new_game(self, adventure_id: str) -> Game:
         return Game("g", self.info, "the door")
 
     async def opening(self, game: Game, *, resumed: bool) -> AsyncIterator[Line]:

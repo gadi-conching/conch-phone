@@ -8,8 +8,8 @@ Call a phone number and play a voice adventure.
 
 Early, and started in December 2026 for the Twilio Voice AI Hackathon (Track 2, The Voice-First NPC).
 
-- **Works today:** the phone agent, the spoken host, saved games by phone number, cutting in, and two small adventures on a mock backend.
-- **Not done yet:** the connection to the real Conch backend, and testing on a live Twilio number.
+- **Works today:** the phone agent, the spoken host, saved games by phone number, cutting in, the connection to the hosted Conch backend, and two small adventures on a mock backend that needs no accounts.
+- **Not done yet:** testing on a live Twilio number.
 
 ## How it works
 

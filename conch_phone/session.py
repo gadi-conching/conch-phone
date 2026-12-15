@@ -32,6 +32,18 @@ class _Reply:
     sent: list[str] = field(default_factory=list)
 
 
+def heard_so_far(sent: list[str], utterance: str) -> str:
+    """Everything of this reply that was spoken before the caller cut in.
+
+    Twilio reports the utterance it was speaking, which may be only the latest
+    piece, so what was sent before that piece counts as heard too.
+    """
+    reply = " ".join(sent)
+    utterance = utterance.strip()
+    start = reply.find(utterance) if utterance else -1
+    return reply[: start + len(utterance)] if start >= 0 else utterance
+
+
 class CallSession:
     def __init__(
         self,
@@ -58,7 +70,9 @@ class CallSession:
             self._speak_next(lambda _heard: host.greet())
         elif kind == "interrupt":
             self._reply.muted = True
-            self._heard = str(message.get("utteranceUntilInterrupt") or "")
+            self._heard = heard_so_far(
+                self._reply.sent, str(message.get("utteranceUntilInterrupt") or "")
+            )
         elif kind == "prompt":
             self._on_prompt(message)
         elif kind == "error":
@@ -127,7 +141,7 @@ class CallSession:
                 await self._emit({"type": "end"})
 
     async def _say(self, line: Line, reply: _Reply) -> None:
-        if reply.muted:
+        if reply.muted or not line.text:
             return
         voice = line.voice or self._host_voice
         if voice != self._voice:

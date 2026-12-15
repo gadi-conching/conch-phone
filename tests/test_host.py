@@ -1,8 +1,14 @@
 import pytest
 
+from conch_phone.backend import Line
+from conch_phone.callers import Caller
 from conch_phone.host import normalise, pick
 from conch_phone.mock.backend import MockBackend
-from tests.helpers import Call
+from tests.helpers import Call, SlowBackend
+
+
+async def _adventures():
+    return await (await MockBackend().sign_in(Caller(None))).adventures()
 
 
 @pytest.mark.parametrize(
@@ -19,7 +25,7 @@ from tests.helpers import Call
     ],
 )
 async def test_pick(said, expected):
-    chosen = pick(normalise(said), await MockBackend().adventures())
+    chosen = pick(normalise(said), await _adventures())
     assert (chosen.id if chosen else None) == expected
 
 
@@ -72,3 +78,16 @@ async def test_goodbye_to_a_character_does_not_end_the_call():
     assert {"type": "end"} not in call.sent
     assert "Your game is saved" in await call.say("Stop playing.")
     assert call.sent[-1] == {"type": "end"}
+
+
+async def test_after_the_only_adventure_it_offers_to_play_it_again():
+    backend = SlowBackend()
+
+    async def last_turn(game, text, *, heard):
+        yield Line("The end.", ends_game=True)
+
+    backend.turn = last_turn
+    call = Call(backend)
+    await call.start()
+    await call.say("yes")
+    assert "Would you like to play it again?" in await call.say("open the door")

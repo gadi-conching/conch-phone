@@ -1,6 +1,7 @@
 """What the phone agent needs from a game engine.
 
-The mock in ``conch_phone.mock`` implements this, so the agent runs on its own.
+``conch_phone.conch_backend`` is the real one. The mock in ``conch_phone.mock``
+needs no network, so the agent runs on its own.
 """
 
 from collections.abc import AsyncIterator
@@ -35,14 +36,16 @@ class Game:
     place: str
 
 
-class GameBackend(Protocol):
+class Player(Protocol):
+    """One caller, signed in for the length of one call."""
+
     async def adventures(self) -> list[AdventureInfo]: ...
 
-    async def saved_game(self, caller: Caller) -> Game | None:
+    async def saved_game(self) -> Game | None:
         """The caller's unfinished game. Always None for a guest."""
         ...
 
-    async def new_game(self, caller: Caller, adventure_id: str) -> Game: ...
+    async def new_game(self, adventure_id: str) -> Game: ...
 
     def opening(self, game: Game, *, resumed: bool) -> AsyncIterator[Line]: ...
 
@@ -51,5 +54,10 @@ class GameBackend(Protocol):
 
         ``heard`` is None when the caller heard the whole previous reply.
         Otherwise they cut in, and it is the part that was spoken before that.
+        No lines at all means the words were not for the game: stay silent.
         """
         ...
+
+
+class GameBackend(Protocol):
+    async def sign_in(self, caller: Caller) -> Player: ...

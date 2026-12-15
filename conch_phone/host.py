@@ -4,7 +4,7 @@ import re
 from collections.abc import AsyncIterator
 from enum import Enum, auto
 
-from conch_phone.backend import AdventureInfo, Game, GameBackend, Line
+from conch_phone.backend import AdventureInfo, Game, GameBackend, Line, Player
 from conch_phone.callers import Caller
 
 
@@ -24,7 +24,7 @@ _HOLD = re.compile(
 _STOP = re.compile(
     r"(please )?(hang up|end (the |this )?call|stop playing|i want to stop( playing)?|quit( the game)?)( please)?"
 )
-_GOODBYE = re.compile(r"(ok |okay )?(good ?bye|bye( bye)?|no thanks?|no thank you)")
+_GOODBYE = re.compile(r"(ok |okay )?(good ?bye|bye( bye)?|no|no thanks?|no thank you)")
 _SWITCH = re.compile(
     r"(i want to |can i |let me |let's )?(play (something else|another (one|adventure))|change (the )?adventure)"
 )
@@ -43,6 +43,8 @@ _ORDINALS = (
     r"\bsecond\b|\bnumber two\b|^two$",
     r"\bthird\b|\bnumber three\b|^three$",
 )
+# A caller can only remember a few, so no more than these are read out.
+_OPENERS = ("Tonight I have", "Or", "Or")
 _SMALL_WORDS = frozenset({"the", "a", "an", "of", "and", "in", "on", "one"})
 
 
@@ -78,15 +80,25 @@ class Host:
     def __init__(self, backend: GameBackend, caller: Caller) -> None:
         self._backend = backend
         self._caller = caller
+        self._player: Player | None = None
         self._stage = Stage.CHOOSING
         self._game: Game | None = None
         self._last_reply: tuple[Line, ...] = ()
+
+    @property
+    def _signed_in(self) -> Player:
+        assert self._player is not None
+        return self._player
 
     async def greet(self) -> AsyncIterator[Line]:
         async for line in self._remember(self._greeting()):
             yield line
 
     async def reply(self, text: str, heard: str | None) -> AsyncIterator[Line]:
+        if self._player is None:  # signing in failed when they called: try again
+            async for line in self.greet():
+                yield line
+            return
         said = normalise(text)
         if _REPEAT.fullmatch(said):
             for line in self._last_reply:
@@ -106,13 +118,14 @@ class Host:
             yield line
 
     async def _greeting(self) -> AsyncIterator[Line]:
-        self._game = await self._backend.saved_game(self._caller)
+        self._player = await self._backend.sign_in(self._caller)
+        self._game = await self._player.saved_game()
         if self._game:
             self._stage = Stage.RESUMING
             yield Line(
                 f"Welcome back to Conch. We left {self._game.adventure.title} at {self._game.place}."
             )
-            yield Line("Shall we carry on, or play something new?")
+            yield Line(await self._resume_question())
             return
         yield Line(
             "Welcome to Conch, where you step into an adventure just by talking."
@@ -126,13 +139,17 @@ class Host:
 
     async def _offer(self) -> AsyncIterator[Line]:
         self._stage = Stage.CHOOSING
-        adventures = await self._backend.adventures()
-        yield Line(
-            "Tonight I have "
-            + ", or ".join(f"{a.title}, {a.pitch}" for a in adventures)
-            + "."
-        )
-        yield Line("Which one would you like?")
+        adventures = await self._signed_in.adventures()
+        for opener, adventure in zip(_OPENERS, adventures, strict=False):
+            yield Line(f"{opener} {adventure.title}. {adventure.pitch}")
+        if len(adventures) == 1:
+            yield Line("Shall we play?")
+        else:
+            yield Line("Which one would you like?")
+
+    async def _resume_question(self) -> str:
+        only_one = len(await self._signed_in.adventures()) == 1
+        return f"Shall we carry on, or {'start over' if only_one else 'play something new'}?"
 
     async def _answer(
         self, text: str, said: str, heard: str | None
@@ -160,7 +177,7 @@ class Host:
         return Line("Thanks for playing." + ending, hangs_up=True)
 
     async def _choose(self, said: str) -> AsyncIterator[Line]:
-        adventures = await self._backend.adventures()
+        adventures = await self._signed_in.adventures()
         if self._stage is Stage.RESUMING and self._game:
             chosen = named(said, adventures)
             if chosen is None and _NEW.search(said):
@@ -173,11 +190,17 @@ class Host:
                 return
             if chosen is None:
                 yield Line(
-                    "Sorry, should we carry on with your game, or play something new?"
+                    "Sorry, I didn't catch that. " + await self._resume_question()
                 )
                 return
         else:
             chosen = pick(said, adventures)
+            if chosen is None and _YES.search(said):
+                if len(adventures) > 1:
+                    async for line in self._offer():
+                        yield line
+                    return
+                chosen = adventures[0]
         if chosen is None:
             yield Line(
                 "Sorry, I didn't catch which one. "
@@ -185,29 +208,29 @@ class Host:
                 + "?"
             )
             return
-        game = await self._backend.new_game(self._caller, chosen.id)
+        # Said before the game exists, so the caller is not left in silence.
+        yield Line(
+            f"{chosen.title}. Say what you want to do, in your own words. To leave, say stop playing."
+        )
+        game = await self._signed_in.new_game(chosen.id)
         async for line in self._open(game, resumed=False):
             yield line
 
     async def _open(self, game: Game, *, resumed: bool) -> AsyncIterator[Line]:
         self._game = game
         self._stage = Stage.PLAYING
-        if not resumed:
-            yield Line(
-                f"{game.adventure.title}. Say what you want to do, in your own words. To leave, say stop playing."
-            )
-        async for line in self._backend.opening(game, resumed=resumed):
+        async for line in self._signed_in.opening(game, resumed=resumed):
             yield line
 
     async def _play(self, text: str, heard: str | None) -> AsyncIterator[Line]:
         assert self._game is not None
         ended = False
-        async for line in self._backend.turn(self._game, text, heard=heard):
+        async for line in self._signed_in.turn(self._game, text, heard=heard):
             ended = ended or line.ends_game
             yield line
         if ended:
             self._game = None
             self._stage = Stage.CHOOSING
-            yield Line(
-                "That was the end of the adventure. Would you like to play another one?"
-            )
+            only_one = len(await self._signed_in.adventures()) == 1
+            again = "play it again" if only_one else "play another one"
+            yield Line(f"That was the end of the adventure. Would you like to {again}?")

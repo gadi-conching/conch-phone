@@ -135,26 +135,37 @@ class MockBackend:
     """Games live in memory, so restarting the server forgets them."""
 
     def __init__(self) -> None:
-        self._states: dict[str, State] = {}
-        self._saves: dict[str, str] = {}  # phone number -> game id
+        self.states: dict[str, State] = {}
+        self.saves: dict[str, str] = {}  # phone number -> game id
+
+    async def sign_in(self, caller: Caller) -> "MockPlayer":
+        return MockPlayer(self, caller)
+
+
+class MockPlayer:
+    def __init__(self, backend: MockBackend, caller: Caller) -> None:
+        self._backend = backend
+        self._number = caller.number
 
     async def adventures(self) -> list[AdventureInfo]:
         return [adventure.info for adventure in ADVENTURES.values()]
 
-    async def saved_game(self, caller: Caller) -> Game | None:
-        game_id = self._saves.get(caller.number) if caller.number else None
+    async def saved_game(self) -> Game | None:
+        game_id = self._backend.saves.get(self._number) if self._number else None
         return self._game(game_id) if game_id else None
 
-    async def new_game(self, caller: Caller, adventure_id: str) -> Game:
+    async def new_game(self, adventure_id: str) -> Game:
         game_id = uuid.uuid4().hex
-        self._states[game_id] = State(adventure_id, ADVENTURES[adventure_id].start)
-        if caller.number:
-            self._states.pop(self._saves.get(caller.number, ""), None)
-            self._saves[caller.number] = game_id
+        self._backend.states[game_id] = State(
+            adventure_id, ADVENTURES[adventure_id].start
+        )
+        if self._number:
+            self._backend.states.pop(self._backend.saves.get(self._number, ""), None)
+            self._backend.saves[self._number] = game_id
         return self._game(game_id)
 
     async def opening(self, game: Game, *, resumed: bool) -> AsyncIterator[Line]:
-        state = self._states[game.id]
+        state = self._backend.states[game.id]
         scene = ADVENTURES[state.adventure_id].scenes[state.scene]
         yield Line(_describe(scene, state))
 
@@ -162,18 +173,14 @@ class MockBackend:
         self, game: Game, text: str, *, heard: str | None
     ) -> AsyncIterator[Line]:
         # ``heard`` is ignored: every fact here can be asked for again.
-        state, lines = play(self._states[game.id], text)
-        self._states[game.id] = state
-        if any(line.ends_game for line in lines):
-            self._saves = {
-                number: saved
-                for number, saved in self._saves.items()
-                if saved != game.id
-            }
+        state, lines = play(self._backend.states[game.id], text)
+        self._backend.states[game.id] = state
+        if self._number and any(line.ends_game for line in lines):
+            del self._backend.saves[self._number]
         for line in lines:
             yield line
 
     def _game(self, game_id: str) -> Game:
-        state = self._states[game_id]
+        state = self._backend.states[game_id]
         adventure = ADVENTURES[state.adventure_id]
         return Game(game_id, adventure.info, adventure.scenes[state.scene].name)

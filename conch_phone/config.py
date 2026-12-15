@@ -15,7 +15,13 @@ class Settings:
     local_test: bool = False
     host_voice: str = DEFAULT_HOST_VOICE
     max_calls: int = 5
-    max_call_minutes: int = 60
+    # Below an hour on purpose: a Conch sign-in lasts an hour.
+    max_call_minutes: int = 55
+    # No address: play the mock adventures.
+    conch_api_url: str = ""
+    conch_secret: str = ""
+    # Whose voices Conch should cast. Twilio speaks ElevenLabs voices.
+    conch_tts_provider: str = "elevenlabs_v4_full"
 
     @property
     def relay_url(self) -> str:
@@ -33,11 +39,18 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         raise ValueError("TWILIO_AUTH_TOKEN is missing (or set LOCAL_TEST=true)")
     elif not public_url.startswith("https://"):
         raise ValueError("PUBLIC_URL must be the https:// address Twilio calls")
+    conch_api_url = env.get("CONCH_API_URL", "").rstrip("/")
+    conch_secret = env.get("CONCH_PHONE_SECRET", "")
+    if conch_api_url and not conch_secret:
+        raise ValueError("CONCH_PHONE_SECRET is missing")
     return Settings(
         public_url=public_url,
         auth_token=auth_token,
         local_test=local_test,
         host_voice=env.get("HOST_VOICE") or DEFAULT_HOST_VOICE,
         max_calls=int(env.get("MAX_CALLS", "5")),
-        max_call_minutes=int(env.get("MAX_CALL_MINUTES", "60")),
+        max_call_minutes=int(env.get("MAX_CALL_MINUTES", "55")),
+        conch_api_url=conch_api_url,
+        conch_secret=conch_secret,
+        conch_tts_provider=env.get("CONCH_TTS_PROVIDER") or "elevenlabs_v4_full",
     )

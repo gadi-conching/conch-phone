@@ -18,6 +18,7 @@ from twilio.request_validator import RequestValidator
 from twilio.twiml.voice_response import Connect, ConversationRelay, VoiceResponse
 
 from conch_phone.backend import GameBackend
+from conch_phone.conch_backend import ConchBackend
 from conch_phone.config import Settings, load_settings
 from conch_phone.mock.backend import MockBackend
 from conch_phone.session import CallSession
@@ -153,4 +154,10 @@ async def _limit(session: CallSession, minutes: int) -> None:
 def app_from_environment() -> FastAPI:
     """Entry point for ``uvicorn --factory``."""
     logging.basicConfig(level=logging.INFO)
-    return create_app(load_settings(), MockBackend())
+    settings = load_settings()
+    if not settings.conch_api_url:
+        return create_app(settings, MockBackend())
+    conch = ConchBackend.at(
+        settings.conch_api_url, settings.conch_secret, settings.conch_tts_provider
+    )
+    return create_app(settings, conch)

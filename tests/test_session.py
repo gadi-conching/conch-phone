@@ -1,5 +1,6 @@
 import asyncio
 
+from conch_phone.session import heard_so_far
 from tests.helpers import Call, SlowBackend, spoken
 
 
@@ -76,3 +77,20 @@ async def test_the_time_limit_says_so_then_ends_the_call():
     await call.session.time_is_up()
     assert "stop here" in spoken(call.sent)
     assert call.sent[-1] == {"type": "end"}
+
+
+async def test_a_failed_sign_in_is_tried_again_when_the_caller_speaks():
+    backend = SlowBackend()
+    backend.fail = True
+    call = Call(backend)
+    assert "Could you say that again" in await call.start()
+    backend.fail = False
+    assert "The Slow Door" in await call.say("hello?")
+    assert "A door" in await call.say("yes")
+
+
+def test_heard_so_far_counts_the_lines_before_the_one_that_was_cut():
+    sent = ["A hall.", "The key is under the mat."]
+    assert heard_so_far(sent, "The key is") == "A hall. The key is"
+    assert heard_so_far(sent, "A hall") == "A hall"
+    assert heard_so_far(sent, "") == ""

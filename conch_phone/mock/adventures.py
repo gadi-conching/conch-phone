@@ -50,7 +50,7 @@ class Adventure:
 
 LAST_LANTERN = Adventure(
     info=AdventureInfo(
-        "last-lantern", "The Last Lantern", "a stormy night on an island where the light has gone out",
+        "last-lantern", "The Last Lantern", "It is a stormy night on an island, and the light has gone out.",
         ("spooky", "scary", "storm", "sea", "island", "mystery"),
     ),
     start="pier",
@@ -83,7 +83,7 @@ LAST_LANTERN = Adventure(
 
 NIGHT_TRAIN = Adventure(
     info=AdventureInfo(
-        "night-train", "The Sleeper to Vell", "a train that will not stop until someone finds the right ticket",
+        "night-train", "The Sleeper to Vell", "A train that will not stop until someone finds the right ticket.",
         ("train", "strange", "funny", "light", "puzzle", "travel"),
     ),
     start="compartment",

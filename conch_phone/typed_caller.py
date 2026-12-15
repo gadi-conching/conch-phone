@@ -3,12 +3,14 @@
     uv run python -m conch_phone.typed_caller --number +12025550123
 
 Type what you would say. Start a line with ! to cut in, as if you had heard
-only half of the last reply. An empty line hangs up.
+only half of the last reply. An empty line hangs up. The number in brackets is
+how long the first words took, before Twilio turns them into speech.
 """
 
 import argparse
 import asyncio
 import json
+import time
 import uuid
 import xml.etree.ElementTree as ET
 
@@ -32,6 +34,7 @@ async def _answer(server: str, call_sid: str) -> tuple[str, str]:
 async def _listen(socket: ClientConnection, voice: str) -> tuple[str, str, bool]:
     """Print one reply. Returns its text, the voice now in use, and whether the call ended."""
     spoken = ""
+    asked = time.perf_counter()
     async for raw in socket:
         message = json.loads(raw)
         if message["type"] == "config":
@@ -39,6 +42,8 @@ async def _listen(socket: ClientConnection, voice: str) -> tuple[str, str, bool]
         elif message["type"] == "end":
             return spoken, voice, True
         elif message["token"].strip():
+            if not spoken:
+                print(f"  ({time.perf_counter() - asked:.1f}s)")
             spoken += message["token"]
             print(f"  [{voice}] {message['token'].strip()}")
         if message.get("last") and "Thanks for playing" not in spoken:
