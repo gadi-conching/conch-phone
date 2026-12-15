@@ -6,21 +6,62 @@ Call a phone number and play a voice adventure.
 
 ## Status
 
-Just started. The first commit only sets up the repository, there is no working code yet. This project was started in December 2026 for the Twilio Voice AI Hackathon (Track 2, The Voice-First NPC).
+Early, and started in December 2026 for the Twilio Voice AI Hackathon (Track 2, The Voice-First NPC).
 
-## Planned design
+- **Works today:** the phone agent, the spoken host, saved games by phone number, cutting in, and two small adventures on a mock backend.
+- **Not done yet:** the connection to the real Conch backend, and testing on a live Twilio number.
+
+## How it works
 
 ```
 caller's phone
       |  voice
 Twilio number + Conversation Relay   speech to text, text to speech, interruptions
       |  text over a WebSocket
-conch-phone (this repository)        answers the call, tracks the caller, streams replies
-      |  text over HTTPS
-Conch backend                        characters, game rules, saved games
+conch-phone (this repository)        answers the call, knows the caller, streams replies
+      |
+game backend                         characters, game rules, saved games
 ```
 
-The Conch backend is a separate, closed-source hosted service. This repository will include a small mock backend, so the phone agent can be run without access to it.
+- **Voice only.** Nothing needs a screen, a keypad or a text message. You can ask what you see, where you can go, what you carry, or for a hint.
+- **Your number is your saved game.** Call back and carry on. If your number is hidden you play as a guest: the whole adventure, but no save.
+- **You can cut in.** The reply stops, the turn still finishes so the game stays correct, and the next turn is told how much of the reply you heard.
+- **Characters have their own voices.** The voice changes between lines, within one reply.
+
+The Conch backend is a separate, closed-source hosted service. Any engine can take its place by implementing `GameBackend` in [`conch_phone/backend.py`](conch_phone/backend.py). The mock in [`conch_phone/mock`](conch_phone/mock) does, with no AI and no network.
+
+## Try it without a phone
+
+You need [uv](https://docs.astral.sh/uv/).
+
+```
+LOCAL_TEST=true uv run uvicorn --factory conch_phone.app:app_from_environment --port 8080
+```
+
+In a second terminal, call it by typing:
+
+```
+uv run python -m conch_phone.typed_caller --number +12025550123
+```
+
+Leave out `--number` to call as a guest. Start a line with `!` to cut in.
+
+`LOCAL_TEST` turns off the check that calls come from Twilio. Never use it on a public server.
+
+## Use a real phone number
+
+1. Upgrade your Twilio account and accept the AI features addendum in the Voice settings. Conversation Relay needs both.
+2. Give Twilio a way to reach your machine, for example `ngrok http 8080`.
+3. Copy `.env.example` to `.env` and fill in `PUBLIC_URL` and `TWILIO_AUTH_TOKEN`.
+4. Run `uv run uvicorn --factory conch_phone.app:app_from_environment --port 8080 --env-file .env`
+5. In the Twilio Console, set your number's "A call comes in" webhook to `POST https://<your address>/voice`.
+
+## Tests
+
+```
+uv run pytest
+uv run ruff check .
+```
 
 ## License
 
