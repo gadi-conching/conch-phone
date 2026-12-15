@@ -11,7 +11,6 @@ The whole contract, for anyone writing another backend:
 
 import json
 import logging
-import re
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -26,8 +25,6 @@ logger = logging.getLogger(__name__)
 # The reply starts within seconds, but a turn may pause between sentences.
 _TIMEOUT = httpx.Timeout(60, connect=10)
 _DONE_FOR_TODAY = {"USAGE_LIMIT"}
-# Directions for the voice, like "[sighs]". Never spoken.
-_STAGE_DIRECTION = re.compile(r"\[[^\]]*\]\s*")
 
 
 async def read_events(lines: AsyncIterator[str]) -> AsyncIterator[tuple[str, Any]]:
@@ -148,7 +145,7 @@ class ConchPlayer:
 
     def _line(self, name: str, data: dict[str, Any]) -> Line | None:
         if name == "sentence":
-            text = _STAGE_DIRECTION.sub("", data.get("text") or "").strip()
+            text = (data.get("text") or "").strip()
             return Line(text, voice=data.get("voice_id")) if text else None
         if name == "incomplete_input":
             self._held = data.get("text") or ""

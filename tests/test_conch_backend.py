@@ -62,7 +62,7 @@ async def test_signing_in_sends_the_number_and_the_secret(playing):
     assert (await player.new_game("a1")).id == "s2"
 
 
-async def test_sentences_keep_their_voice_and_lose_stage_directions(playing):
+async def test_sentences_keep_their_voice_and_their_directions(playing):
     conch, player, game = playing
     conch.events = [
         ("sentence", {"text": "[sighs] Go away.", "voice_id": "v1"}),
@@ -72,7 +72,10 @@ async def test_sentences_keep_their_voice_and_lose_stage_directions(playing):
         ("done", {}),
     ]
     lines = await _say(player, game)
-    assert [(line.text, line.voice) for line in lines] == [("Go away.", "v1")]
+    assert [(line.text, line.voice) for line in lines] == [
+        ("[sighs] Go away.", "v1"),
+        ("[laughs]", "v1"),
+    ]
     assert conch.turns[0]["voiced_by_client"] is True
     assert "heard_reply" not in conch.turns[0]
 

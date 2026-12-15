@@ -4,6 +4,8 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from conch_phone.speech import DEFAULT_MODEL
+
 # Twilio's documented default ElevenLabs voice for Conversation Relay.
 DEFAULT_HOST_VOICE = "UgBBYS2sOqTuMpoF3BR0"
 
@@ -14,6 +16,8 @@ class Settings:
     auth_token: str
     local_test: bool = False
     host_voice: str = DEFAULT_HOST_VOICE
+    # ElevenLabs model for every voice. Empty: Twilio's default.
+    voice_model: str = DEFAULT_MODEL
     max_calls: int = 5
     # Below an hour on purpose: a Conch sign-in lasts an hour.
     max_call_minutes: int = 55
@@ -48,6 +52,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         auth_token=auth_token,
         local_test=local_test,
         host_voice=env.get("HOST_VOICE") or DEFAULT_HOST_VOICE,
+        voice_model=env.get("VOICE_MODEL", DEFAULT_MODEL).strip(),
         max_calls=int(env.get("MAX_CALLS", "5")),
         max_call_minutes=int(env.get("MAX_CALL_MINUTES", "55")),
         conch_api_url=conch_api_url,

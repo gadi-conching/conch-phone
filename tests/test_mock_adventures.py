@@ -62,7 +62,7 @@ async def test_characters_speak_in_their_own_voice_and_the_host_comes_back():
     call.sent.clear()
     await call.say("give her the rum")
     voices = [m["language"]["voice"] for m in call.sent if m["type"] == "config"]
-    assert len(voices) == 2 and voices[0] != HOST_VOICE and voices[1] == HOST_VOICE
+    assert len(voices) == 2 and voices[0] != voices[1] == f"{HOST_VOICE}-v4"
     assert [m["type"] for m in call.sent[:2]] == ["config", "text"]
 
 

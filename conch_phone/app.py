@@ -22,6 +22,7 @@ from conch_phone.conch_backend import ConchBackend
 from conch_phone.config import Settings, load_settings
 from conch_phone.mock.backend import MockBackend
 from conch_phone.session import CallSession
+from conch_phone.speech import voice_name
 
 logger = logging.getLogger(__name__)
 _SETUP_TIMEOUT_SECONDS = 10
@@ -38,7 +39,7 @@ def call_pass(auth_token: str, call_sid: str) -> str:
 def answer_twiml(settings: Settings, call_sid: str) -> str:
     relay = ConversationRelay(
         url=settings.relay_url,
-        voice=settings.host_voice,
+        voice=voice_name(settings.host_voice, settings.voice_model),
         tts_provider="ElevenLabs",
         # "Uh-huh" and "okay" while listening should not cut a character off.
         ignore_backchannel=True,
@@ -101,7 +102,12 @@ def create_app(settings: Settings, backend: GameBackend) -> FastAPI:
             await _close(socket)
             return
         live_calls.add(call_sid)
-        session = CallSession(socket.send_json, backend, host_voice=settings.host_voice)
+        session = CallSession(
+            socket.send_json,
+            backend,
+            host_voice=settings.host_voice,
+            voice_model=settings.voice_model,
+        )
         limit = asyncio.create_task(_limit(session, settings.max_call_minutes))
         try:
             await session.handle(setup)

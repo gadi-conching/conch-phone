@@ -14,6 +14,7 @@ from typing import Any
 from conch_phone.backend import GameBackend, Line
 from conch_phone.callers import identify
 from conch_phone.host import Host
+from conch_phone.speech import DEFAULT_MODEL, for_voice, voice_name, without_directions
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def heard_so_far(sent: list[str], utterance: str) -> str:
     piece, so what was sent before that piece counts as heard too.
     """
     reply = " ".join(sent)
-    utterance = utterance.strip()
+    utterance = without_directions(utterance)
     start = reply.find(utterance) if utterance else -1
     return reply[: start + len(utterance)] if start >= 0 else utterance
 
@@ -51,12 +52,14 @@ class CallSession:
         backend: GameBackend,
         *,
         host_voice: str,
+        voice_model: str = DEFAULT_MODEL,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._send = send
         self._backend = backend
         self._host_voice = host_voice
         self._voice = host_voice
+        self._model = voice_model
         self._sleep = sleep
         self._host: Host | None = None
         self._reply = _Reply()
@@ -141,16 +144,23 @@ class CallSession:
                 await self._emit({"type": "end"})
 
     async def _say(self, line: Line, reply: _Reply) -> None:
-        if reply.muted or not line.text:
+        text = for_voice(line.text, self._model)
+        if reply.muted or not text:
             return
         voice = line.voice or self._host_voice
         if voice != self._voice:
             await self._emit(
-                {"type": "config", "language": {"code": "current", "voice": voice}}
+                {
+                    "type": "config",
+                    "language": {
+                        "code": "current",
+                        "voice": voice_name(voice, self._model),
+                    },
+                }
             )
             self._voice = voice
-        reply.sent.append(line.text)
-        await self._emit({"type": "text", "token": line.text + " ", "last": False})
+        reply.sent.append(without_directions(line.text))
+        await self._emit({"type": "text", "token": text + " ", "last": False})
 
     async def _emit(self, message: Message) -> None:
         try:
