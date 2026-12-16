@@ -164,6 +164,9 @@ class MockPlayer:
             self._backend.saves[self._number] = game_id
         return self._game(game_id)
 
+    async def forget(self) -> None:
+        """The mock's characters remember nothing between calls."""
+
     async def opening(self, game: Game, *, resumed: bool) -> AsyncIterator[Line]:
         state = self._backend.states[game.id]
         scene = ADVENTURES[state.adventure_id].scenes[state.scene]

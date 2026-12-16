@@ -91,3 +91,38 @@ async def test_after_the_only_adventure_it_offers_to_play_it_again():
     await call.start()
     await call.say("yes")
     assert "Would you like to play it again?" in await call.say("open the door")
+
+
+async def test_forget_me_asks_first_and_never_reaches_the_game():
+    backend = SlowBackend()
+    backend.go_on.set()
+    call = Call(backend)
+    await call.start()
+    await call.say("the slow door")
+    assert "Shall I make every character forget" in await call.say("Forget me.")
+    assert backend.forgotten == 0
+    assert "Done" in await call.say("yes")
+    assert backend.forgotten == 1
+    assert backend.finished == []
+    assert await call.say("knock") == "First knock. Second knock."
+
+
+@pytest.mark.parametrize("answer", ["no", "no, go on", "what?"])
+async def test_forget_me_can_be_taken_back(answer):
+    backend = SlowBackend()
+    backend.go_on.set()
+    call = Call(backend)
+    await call.start()
+    await call.say("the slow door")
+    await call.say("forget me")
+    assert "nothing is forgotten" in await call.say(answer)
+    assert backend.forgotten == 0
+
+
+async def test_forget_me_inside_a_longer_line_belongs_to_the_game():
+    backend = SlowBackend()
+    backend.go_on.set()
+    call = Call(backend)
+    await call.start()
+    await call.say("the slow door")
+    assert "First" in await call.say("please don't forget me, captain")

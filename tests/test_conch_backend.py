@@ -23,12 +23,16 @@ class Conch:
         self.turns: list[dict] = []
         self.events: list[tuple[str, dict]] = []
         self.session_request: httpx.Request | None = None
+        self.forgot = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/phone/session":
             self.session_request = request
             return httpx.Response(200, json=SESSION)
         assert request.headers["Authorization"] == "Bearer tok"
+        if request.url.path == "/api/account/npc-memories":
+            self.forgot = request.method == "DELETE"
+            return httpx.Response(200, json={"status": "forgotten"})
         if request.url.path == "/api/adventure-states":
             return httpx.Response(
                 200, json={"id": "s2", "current_scene_name": "the hall"}
@@ -109,3 +113,9 @@ async def test_the_end_and_the_daily_limit(playing):
     conch.events = [("error", {"message": "boom"})]
     with pytest.raises(RuntimeError, match="boom"):
         await _say(player, game)
+
+
+async def test_forgetting_the_caller_clears_the_characters_memories(playing):
+    conch, player, _game = playing
+    await player.forget()
+    assert conch.forgot

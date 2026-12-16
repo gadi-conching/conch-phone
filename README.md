@@ -25,6 +25,7 @@ game backend                         characters, game rules, saved games
 
 - **Voice only.** Nothing needs a screen, a keypad or a text message. You can ask what you see, where you can go, what you carry, or for a hint.
 - **Your number is your saved game.** Call back and carry on. If your number is hidden you play as a guest: the whole adventure, but no save.
+- **Characters remember you.** They keep what matters from your talks for the whole game, across calls: what to call you, what you told them, what you promised. A new game starts fresh. Say "forget me" to clear it.
 - **You can cut in.** The reply stops, the turn still finishes so the game stays correct, and the next turn is told how much of the reply you heard.
 - **Characters have their own voices.** The voice changes between lines, within one reply.
 

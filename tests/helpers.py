@@ -57,6 +57,7 @@ class SlowBackend:
         self.heard: list[str | None] = []
         self.finished: list[str] = []
         self.fail = False
+        self.forgotten = 0
 
     async def sign_in(self, caller: Caller) -> "SlowBackend":
         if self.fail:
@@ -71,6 +72,9 @@ class SlowBackend:
 
     async def new_game(self, adventure_id: str) -> Game:
         return Game("g", self.info, "the door")
+
+    async def forget(self) -> None:
+        self.forgotten += 1
 
     async def opening(self, game: Game, *, resumed: bool) -> AsyncIterator[Line]:
         yield Line("A door.")

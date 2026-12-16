@@ -5,6 +5,7 @@ The whole contract, for anyone writing another backend:
 - ``POST /api/phone/session`` signs a caller in by number (or as a guest) and
   returns a token, the adventures on offer and the caller's saved game.
 - ``POST /api/adventure-states`` starts a game.
+- ``DELETE /api/account/npc-memories`` makes the characters forget the caller.
 - ``POST /api/adventures/logic/stream`` plays one turn and streams the reply
   as server-sent events, one sentence at a time, each with its speaker's voice.
 """
@@ -122,6 +123,12 @@ class ConchPlayer:
             body["heard_reply"] = heard
         async for line in self._stream(game, body):
             yield line
+
+    async def forget(self) -> None:
+        response = await self._client.delete(
+            "/api/account/npc-memories", headers=self._headers
+        )
+        response.raise_for_status()
 
     async def _stream(self, game: Game, body: dict[str, Any]) -> AsyncIterator[Line]:
         request = {

@@ -28,6 +28,9 @@ _GOODBYE = re.compile(r"(ok |okay )?(good ?bye|bye( bye)?|no|no thanks?|no thank
 _SWITCH = re.compile(
     r"(i want to |can i |let me |let's )?(play (something else|another (one|adventure))|change (the )?adventure)"
 )
+_FORGET = re.compile(
+    r"(please )?forget (me|who i am|about me|everything about me|everything i told you)( please)?"
+)
 _YES = re.compile(
     r"\b(yes|yeah|yep|sure|ok|okay|continue|carry on|keep going|resume|go on)\b"
 )
@@ -84,6 +87,7 @@ class Host:
         self._stage = Stage.CHOOSING
         self._game: Game | None = None
         self._last_reply: tuple[Line, ...] = ()
+        self._asked_to_forget = False
 
     @property
     def _signed_in(self) -> Player:
@@ -155,7 +159,16 @@ class Host:
         self, text: str, said: str, heard: str | None
     ) -> AsyncIterator[Line]:
         playing = self._stage is Stage.PLAYING
-        if _STOP.fullmatch(said) or (not playing and _GOODBYE.fullmatch(said)):
+        if self._asked_to_forget:
+            self._asked_to_forget = False
+            sure = bool(_YES.search(said)) and not re.search(r"\b(no|don't)\b", said)
+            yield await self._forget(sure=sure)
+        elif _FORGET.fullmatch(said):
+            self._asked_to_forget = True
+            yield Line(
+                "Shall I make every character forget what they learned about you? Your saved game stays."
+            )
+        elif _STOP.fullmatch(said) or (not playing and _GOODBYE.fullmatch(said)):
             yield self._farewell()
         elif not playing:
             async for line in self._choose(said):
@@ -166,6 +179,12 @@ class Host:
         else:
             async for line in self._play(text, heard):
                 yield line
+
+    async def _forget(self, *, sure: bool) -> Line:
+        if not sure:
+            return Line("All right, nothing is forgotten. Go on.")
+        await self._signed_in.forget()
+        return Line("Done. They won't remember you. Go on.")
 
     def _farewell(self) -> Line:
         saved = self._game is not None and not self._caller.is_guest

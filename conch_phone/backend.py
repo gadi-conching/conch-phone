@@ -58,6 +58,10 @@ class Player(Protocol):
         """
         ...
 
+    async def forget(self) -> None:
+        """Clear what the characters remember about this caller. Saves stay."""
+        ...
+
 
 class GameBackend(Protocol):
     async def sign_in(self, caller: Caller) -> Player: ...
