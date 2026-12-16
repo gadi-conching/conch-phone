@@ -54,7 +54,7 @@ def test_a_call_plays_and_survives_junk_messages(client):
         socket.send_text("not json")
         socket.send_json(["not", "an", "object"])
         socket.send_json({"type": "prompt", "voicePrompt": "the train", "last": True})
-        tokens = [socket.receive_json()["token"] for _ in range(6)]
+        tokens = [socket.receive_json().get("token", "") for _ in range(8)]
         assert any("moving train" in token for token in tokens)
 
 

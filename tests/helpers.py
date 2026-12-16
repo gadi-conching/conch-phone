@@ -73,6 +73,9 @@ class SlowBackend:
     async def new_game(self, adventure_id: str) -> Game:
         return Game("g", self.info, "the door")
 
+    def names(self, game: Game) -> list[str]:
+        return ["the Slow Door", "Ilse"]
+
     async def forget(self) -> None:
         self.forgotten += 1
 

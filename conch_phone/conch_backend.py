@@ -39,6 +39,20 @@ async def read_events(lines: AsyncIterator[str]) -> AsyncIterator[tuple[str, Any
             name = ""
 
 
+def names_around(state: dict[str, Any]) -> list[str]:
+    """People here, things here and in the bag, and the places open to the caller."""
+    scenes = state.get("scenes") or []
+    here = next((s for s in scenes if s["id"] == state.get("current_scene_id")), {})
+    bag = (state.get("character_data") or {}).get("possessions") or []
+    items = [*(here.get("possessions") or []), *bag]
+    open_places = set(state.get("unlocked_scenes") or [])
+    return [
+        *(person["name"] for person in here.get("npcs") or []),
+        *(item["name"] for item in items if not item.get("hidden")),
+        *(scene["name"] for scene in scenes if scene["id"] in open_places),
+    ]
+
+
 class ConchBackend:
     def __init__(
         self, client: httpx.AsyncClient, secret: str, tts_provider: str
@@ -82,6 +96,7 @@ class ConchPlayer:
         ]
         self._saved = session["saved_game"]
         self._providers = {"tts": tts_provider, "stt": "twilio"}
+        self._names: list[str] = []
         self._held = ""  # words of a sentence the caller has not finished yet
 
     async def adventures(self) -> list[AdventureInfo]:
@@ -124,6 +139,9 @@ class ConchPlayer:
         async for line in self._stream(game, body):
             yield line
 
+    def names(self, game: Game) -> list[str]:
+        return self._names
+
     async def forget(self) -> None:
         response = await self._client.delete(
             "/api/account/npc-memories", headers=self._headers
@@ -156,8 +174,10 @@ class ConchPlayer:
             return Line(text, voice=data.get("voice_id")) if text else None
         if name == "incomplete_input":
             self._held = data.get("text") or ""
-        elif name == "state" and data.get("is_completed"):
-            return Line("", ends_game=True)
+        elif name == "state":
+            self._names = names_around(data.get("updated_state") or {})
+            if data.get("is_completed"):
+                return Line("", ends_game=True)
         elif name == "error":
             if data.get("code") in _DONE_FOR_TODAY:
                 return Line(

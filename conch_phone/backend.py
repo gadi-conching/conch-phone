@@ -58,6 +58,10 @@ class Player(Protocol):
         """
         ...
 
+    def names(self, game: Game) -> list[str]:
+        """People, things and places the caller may name right now."""
+        ...
+
     async def forget(self) -> None:
         """Clear what the characters remember about this caller. Saves stay."""
         ...

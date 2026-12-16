@@ -1,5 +1,7 @@
 """Who is calling. A visible number finds a saved game; everyone else is a guest."""
 
+import hashlib
+import hmac
 import re
 from dataclasses import dataclass
 
@@ -28,6 +30,12 @@ class Caller:
     @property
     def is_guest(self) -> bool:
         return self.number is None
+
+
+def player_key(number: str, secret: str) -> str:
+    """The same code for the same number every time, so saves never hold the
+    number itself. Keyed: without the secret, trying every number finds nobody."""
+    return hmac.new(secret.encode(), number.encode(), hashlib.sha256).hexdigest()
 
 
 def identify(raw: str | None) -> Caller:

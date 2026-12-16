@@ -13,6 +13,7 @@ from typing import Any
 
 from conch_phone.backend import GameBackend, Line
 from conch_phone.callers import identify
+from conch_phone.hints import as_hints
 from conch_phone.host import Host
 from conch_phone.speech import DEFAULT_MODEL, for_voice, voice_name, without_directions
 
@@ -65,6 +66,7 @@ class CallSession:
         self._reply = _Reply()
         self._task: asyncio.Task[None] | None = None
         self._heard: str | None = None
+        self._hints = ""
 
     async def handle(self, message: Message) -> None:
         kind = message.get("type")
@@ -135,6 +137,7 @@ class CallSession:
         except Exception:
             logger.exception("Turn failed")
             await self._say(Line(_TROUBLE), reply)
+        await self._listen_for_names()
         if reply.muted:
             return
         await self._emit({"type": "text", "token": "", "last": True})
@@ -142,6 +145,16 @@ class CallSession:
             await self._sleep(1 + len(hang_up_after.text) / _SPOKEN_CHARS_PER_SECOND)
             if not reply.muted:
                 await self._emit({"type": "end"})
+
+    async def _listen_for_names(self) -> None:
+        try:
+            hints = as_hints(await self._host.names()) if self._host else ""
+        except Exception:  # only helps recognition: the call goes on without it
+            logger.exception("Could not work out the hints")
+            return
+        if hints != self._hints:
+            self._hints = hints
+            await self._emit({"type": "hints", "hints": hints})
 
     async def _say(self, line: Line, reply: _Reply) -> None:
         text = for_voice(line.text, self._model)

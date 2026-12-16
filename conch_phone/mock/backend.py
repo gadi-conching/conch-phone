@@ -1,11 +1,12 @@
 """Plays the mock adventures by simple word matching, with no AI and no network."""
 
+import secrets
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
 
 from conch_phone.backend import AdventureInfo, Game, Line
-from conch_phone.callers import Caller
+from conch_phone.callers import Caller, player_key
 from conch_phone.host import normalise
 from conch_phone.mock.adventures import ADVENTURES, Adventure, Scene
 
@@ -136,7 +137,8 @@ class MockBackend:
 
     def __init__(self) -> None:
         self.states: dict[str, State] = {}
-        self.saves: dict[str, str] = {}  # phone number -> game id
+        self.saves: dict[str, str] = {}  # player key -> game id
+        self.secret = secrets.token_hex()
 
     async def sign_in(self, caller: Caller) -> "MockPlayer":
         return MockPlayer(self, caller)
@@ -145,13 +147,13 @@ class MockBackend:
 class MockPlayer:
     def __init__(self, backend: MockBackend, caller: Caller) -> None:
         self._backend = backend
-        self._number = caller.number
+        self._key = player_key(caller.number, backend.secret) if caller.number else None
 
     async def adventures(self) -> list[AdventureInfo]:
         return [adventure.info for adventure in ADVENTURES.values()]
 
     async def saved_game(self) -> Game | None:
-        game_id = self._backend.saves.get(self._number) if self._number else None
+        game_id = self._backend.saves.get(self._key) if self._key else None
         return self._game(game_id) if game_id else None
 
     async def new_game(self, adventure_id: str) -> Game:
@@ -159,10 +161,21 @@ class MockPlayer:
         self._backend.states[game_id] = State(
             adventure_id, ADVENTURES[adventure_id].start
         )
-        if self._number:
-            self._backend.states.pop(self._backend.saves.get(self._number, ""), None)
-            self._backend.saves[self._number] = game_id
+        if self._key:
+            self._backend.states.pop(self._backend.saves.get(self._key, ""), None)
+            self._backend.saves[self._key] = game_id
         return self._game(game_id)
+
+    def names(self, game: Game) -> list[str]:
+        state = self._backend.states.get(game.id)
+        if state is None:
+            return []
+        scenes = ADVENTURES[state.adventure_id].scenes
+        scene = scenes[state.scene]
+        person = [scene.character.name] if scene.character else []
+        lying = [scene.item] if scene.item and scene.item not in state.found else []
+        ways = [scenes[way.to].name for way in scene.exits]
+        return [*person, *lying, *state.carrying, *ways]
 
     async def forget(self) -> None:
         """The mock's characters remember nothing between calls."""
@@ -178,8 +191,8 @@ class MockPlayer:
         # ``heard`` is ignored: every fact here can be asked for again.
         state, lines = play(self._backend.states[game.id], text)
         self._backend.states[game.id] = state
-        if self._number and any(line.ends_game for line in lines):
-            del self._backend.saves[self._number]
+        if self._key and any(line.ends_game for line in lines):
+            del self._backend.saves[self._key]
         for line in lines:
             yield line
 

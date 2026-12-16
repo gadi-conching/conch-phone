@@ -94,6 +94,14 @@ class Host:
         assert self._player is not None
         return self._player
 
+    async def names(self) -> list[str]:
+        """What the caller may name next: the game's names, or the titles on offer."""
+        if self._player is None:
+            return []
+        if self._stage is Stage.PLAYING and self._game:
+            return self._player.names(self._game)
+        return [adventure.title for adventure in await self._player.adventures()]
+
     async def greet(self) -> AsyncIterator[Line]:
         async for line in self._remember(self._greeting()):
             yield line

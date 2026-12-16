@@ -39,6 +39,8 @@ async def _listen(socket: ClientConnection, voice: str) -> tuple[str, str, bool]
         message = json.loads(raw)
         if message["type"] == "config":
             voice = message["language"]["voice"][:6]
+        elif message["type"] == "hints":
+            continue
         elif message["type"] == "end":
             return spoken, voice, True
         elif message["token"].strip():
