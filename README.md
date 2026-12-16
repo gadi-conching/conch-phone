@@ -45,7 +45,7 @@ Everything in this repository was written in December 2026, for this hackathon. 
 
 Conch itself existed before December 2026: the platform, its adventures, the AI characters and the game rules. Its apps already gave speech recognition name hints. The hints here are new code for Conversation Relay, and they change during the call.
 
-The Conch backend is a separate, closed-source hosted service. Any engine can take its place by implementing `GameBackend` in [`conch_phone/backend.py`](conch_phone/backend.py). The mock in [`conch_phone/mock`](conch_phone/mock) does, with no AI and no network.
+This repository runs on its own with two sample adventures. The Conch backend is a separate, closed-source hosted service. Any engine can take its place by implementing `GameBackend` in [`conch_phone/backend.py`](conch_phone/backend.py). The mock in [`conch_phone/mock`](conch_phone/mock) does, with no AI and no network.
 
 ## Try it without a phone
 
