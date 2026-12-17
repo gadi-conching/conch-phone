@@ -37,7 +37,7 @@ game backend                         characters, game rules, saved games
 - **`memory`**: an AI model folds older talk into a short note the character keeps. You pass in the model.
 - **`hearing`**: works out how much of a reply the caller heard before cutting in, and what to tell the character about it.
 
-The hosted Conch backend runs its own copy of this logic. The mock adventures are scripted, so they don't use it.
+The hosted Conch backend installs this package, so this is the code that writes the characters' notes and works out what you heard on a live call. The mock adventures are scripted, so they don't use it.
 
 ## What was built when
 
